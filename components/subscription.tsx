@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,7 +8,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { RulesLogic, useCreateSubscription, useSubscription } from "@novu/nextjs/hooks";
+import type { JsonLogicAnd, JsonLogicEqual, JsonLogicOr, JsonLogicVar, RulesLogic } from "@novu/nextjs/hooks";
+import { useCreateSubscription, useSubscription } from "@novu/nextjs/hooks";
 
 type Instrument = "XBTUSD" | "ETHUSD" | "SOLUSD";
 type PriceThreshold = number;
@@ -45,19 +46,25 @@ const rulesToCondition = (rules: AlertRule[]): RulesLogic =>
       acc.or.push(ruleCondition);
       return acc;
     },
-    { or: [] } as RulesLogic,
+    { or: [] } as { or: [] } as JsonLogicOr,
   );
 
-const conditionToRules = (condition: RulesLogic): AlertRule[] => {
-  return condition.or.map((orStatement: RulesLogic, index: number) => {
-    const andStatement = orStatement.and as RulesLogic[];
+const conditionToRules = (condition?: RulesLogic): AlertRule[] => {
+  if (!condition || typeof condition !== "object" || !("or" in condition)) return [];
+
+  return condition.or.map((orStatement, index) => {
+    const andStatement = (orStatement as JsonLogicAnd).and;
+    const symbolVar = andStatement[0] as JsonLogicEqual;
+    const movementVar = andStatement[1] as JsonLogicEqual;
+    const timeThresholdVar = andStatement[2] as JsonLogicEqual;
+
     return {
       id: `${index + 1}`,
-      symbol: andStatement[0]["=="][1] as Instrument,
-      movement: andStatement[1]["=="][1] as PriceThreshold,
-      timeThreshold: andStatement[2]["=="][0].var.includes("days")
-        ? (`${andStatement[2]["=="][1]}D` as TimeThreshold)
-        : (`${andStatement[2]["=="][1]}H` as TimeThreshold),
+      symbol: symbolVar["=="][1] as Instrument,
+      movement: movementVar["=="][1] as PriceThreshold,
+      timeThreshold: (timeThresholdVar["=="][0] as JsonLogicVar).var?.toString().includes("days")
+        ? (`${timeThresholdVar["=="][1]}D` as TimeThreshold)
+        : (`${timeThresholdVar["=="][1]}H` as TimeThreshold),
     };
   });
 };
@@ -67,8 +74,6 @@ const subscriptionIdentifier = `${process.env.NEXT_PUBLIC_NOVU_SUBSCRIBER_ID}-pr
 export const Subscription = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [rules, setRules] = useState<AlertRule[]>([]);
-
-  const condition = useMemo(() => rulesToCondition(rules), [rules]);
 
   const { subscription, isLoading } = useSubscription({
     topicKey: "price-movement",
