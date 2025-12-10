@@ -85,7 +85,6 @@ export const Subscription = () => {
   useEffect(() => {
     if (subscription) {
       const rules = conditionToRules(subscription.preferences[0].condition);
-      console.log("useEffect", { rules });
       // eslint-disable-next-line
       setRules(rules);
     }
@@ -125,7 +124,6 @@ export const Subscription = () => {
   };
 
   const updateRule = async (id: string, updates: Partial<Omit<AlertRule, "id">>) => {
-    console.log("updateRule", { id, updates });
     const newRules = rules.map((rule) => (rule.id === id ? { ...rule, ...updates } : rule));
     createOrUpdateSubscription(newRules);
   };

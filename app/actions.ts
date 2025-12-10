@@ -3,7 +3,7 @@
 import { Novu } from "@novu/api";
 
 export async function triggerPriceAlert(symbol: string, movement: number, timespan: string) {
-  const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY, serverURL: "http://localhost:3000" });
+  const novu = new Novu({ secretKey: process.env.NOVU_SECRET_KEY, serverURL: "https://api.novu-staging.co" });
 
   try {
     await novu.trigger({
